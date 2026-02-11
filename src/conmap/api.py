@@ -43,13 +43,19 @@ async def health() -> dict[str, str]:
 
 @app.post("/scan")
 async def scan_endpoint(request: ScanRequest) -> dict:
+    """
+    Initiate a network or target-specific scan for MCP endpoints.
+    Accepts discovery parameters and returns a comprehensive vulnerability report.
+    """
     try:
         config = ScanConfig.from_env()
         update = request.model_dump(exclude_unset=True)
+        batch_size = update.get("llm_batch_size")
         logger.info(
-            "API scan request received depth=%s url=%s",
+            "API scan request received depth=%s url=%s llm_batch_size=%s",
             update.get("analysis_depth"),
             update.get("url"),
+            batch_size,
         )
         if "enable_ai" in update and "enable_llm_analysis" not in update:
             update["enable_llm_analysis"] = update.pop("enable_ai")
@@ -57,7 +63,6 @@ async def scan_endpoint(request: ScanRequest) -> dict:
         if depth:
             update["analysis_depth"] = depth.lower()
         target_url = update.pop("url", None)
-        batch_size = update.get("llm_batch_size")
         config = config.model_copy(update=update)  # type: ignore[attr-defined]
         if target_url:
             config = config.model_copy(update={"target_urls": [target_url]})  # type: ignore[attr-defined]

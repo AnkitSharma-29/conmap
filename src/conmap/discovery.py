@@ -36,6 +36,9 @@ def _preview_text(text: str, limit: int = 160) -> str:
 async def _establish_sse_session(
     client: httpx.AsyncClient, url: str, timeout: float
 ) -> Optional[str]:
+    """
+    Establish an SSE session by making a GET request and extracting the 'mcp-session-id' header.
+    """
     """Establish SSE session and return session ID"""
     try:
         async with async_timeout.timeout(timeout):
@@ -334,10 +337,15 @@ async def _probe_jsonrpc(
 
     for method in methods:
         if method == "initialize":
+            try:
+                from importlib.metadata import version
+                pkg_version = version("conmap")
+            except Exception:
+                pkg_version = "0.0.0"
             params = {
                 "protocolVersion": "2024-11-05",
                 "capabilities": {},
-                "clientInfo": {"name": "conmap-scanner", "version": "1.0.0"},
+                "clientInfo": {"name": "conmap-scanner", "version": pkg_version},
             }
         else:
             params = {}
@@ -358,7 +366,7 @@ async def _probe_jsonrpc(
                     method=method,
                     payload=body,
                     timeout=config.request_timeout,
-                    session_id=session_id,  # Pass the shared session ID
+                    session_id=session_id,
                 )
             )
         )
@@ -409,6 +417,9 @@ async def _probe_single_path(
 
 
 def _parse_sse_response(text: str) -> Optional[Dict[str, Any]]:
+    """
+    Parse a Server-Sent Events (SSE) response body into a JSON-RPC result dictionary.
+    """
     """Parse SSE response and extract JSON data"""
     if not text:
         return None
@@ -431,8 +442,12 @@ async def _probe_jsonrpc_single(
     method: str,
     payload: Dict[str, Any],
     timeout: float,
-    session_id: Optional[str] = None,  # Add session_id parameter
+    session_id: Optional[str] = None,
 ) -> EndpointProbe:
+    """
+    Issue a single JSON-RPC call to the specified URL and return a probe result.
+    If the response is an SSE stream (text/event-stream), the first data event is parsed.
+    """
     async with semaphore:
         headers = {
             "Content-Type": "application/json",
